@@ -24,7 +24,30 @@ jobs:
         with:
           gradle-version: '8.5'
 
+      - name: Unpack ZIP if present and locate Gradle root
+        id: locate
+        run: |
+          if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
+            ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Unpacking $ZIP_FILE..."
+              unzip -o "$ZIP_FILE" -d unpacked_mod
+            fi
+          fi
+
+          GRADLE_FILE=$(find . -maxdepth 4 -not -path './.git/*' \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1)
+          if [ -z "$GRADLE_FILE" ]; then
+            echo "Error: settings.gradle / settings.gradle.kts not found!"
+            find . -maxdepth 3 -not -path './.git/*'
+            exit 1
+          fi
+
+          GRADLE_DIR=$(dirname "$GRADLE_FILE")
+          echo "Found Gradle project in: $GRADLE_DIR"
+          echo "dir=$GRADLE_DIR" >> "$GITHUB_OUTPUT"
+
       - name: Build Mod JAR
+        working-directory: ${{ steps.locate.outputs.dir }}
         run: gradle build --no-daemon
 
       - name: Upload Mod JAR Artifact
@@ -32,6 +55,6 @@ jobs:
         with:
           name: beybladelegends-1.0.0-forge-1.20.1
           path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
-            !build/libs/*-dev.jar
+            **/build/libs/*.jar
+            !**/build/libs/*-sources.jar
+            !**/build/libs/*-dev.jar
